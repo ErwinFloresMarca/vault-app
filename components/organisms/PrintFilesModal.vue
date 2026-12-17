@@ -2,7 +2,7 @@
   <UModal
     v-model:open="open"
     :title="item ? `Archivos de impresión · ${item.name}` : 'Archivos de impresión'"
-    description="STL, 3MF, OBJ, STEP o ZIP (máx. 50 MB cada uno). Solo los administradores pueden verlos."
+    description="Sube el archivo (STL, 3MF, OBJ, STEP o ZIP, máx. 50 MB) o pega el enlace del modelo. Solo los administradores pueden verlos."
   >
     <template #body>
       <div class="flex flex-col gap-4">
@@ -28,6 +28,28 @@
           >
         </label>
 
+        <!-- O enlace de origen -->
+        <form class="flex flex-col gap-2" @submit.prevent="addLink">
+          <span class="text-xs font-semibold text-muted">O pega el enlace del modelo (MakerWorld, Printables, Thingiverse, Drive…)</span>
+          <!-- type="text" + inputmode="url": acepta enlaces sin https:// (el servidor lo completa) -->
+          <UInput
+            v-model="linkUrl"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            placeholder="https://makerworld.com/es/models/…"
+            icon="i-lucide-link"
+            class="w-full"
+            aria-label="Enlace del modelo"
+          />
+          <div class="flex flex-wrap gap-2">
+            <UInput v-model="linkName" placeholder="Nombre (opcional)" class="min-w-0 flex-1" aria-label="Nombre del enlace" />
+            <UButton type="submit" icon="i-lucide-plus" color="neutral" variant="outline" :loading="addingLink" :disabled="!linkUrl.trim()">
+              Agregar enlace
+            </UButton>
+          </div>
+        </form>
+
         <div v-if="uploading" class="flex flex-col gap-1">
           <div class="flex justify-between text-xs">
             <span class="truncate">Subiendo {{ uploadingName }}…</span>
@@ -43,7 +65,7 @@
           <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" /> Cargando archivos…
         </div>
         <p v-else-if="!files.length" class="rounded-lg bg-elevated p-3 text-center text-sm text-muted">
-          Este item todavía no tiene archivos de impresión.
+          Este item todavía no tiene archivos ni enlaces.
         </p>
         <ul v-else class="flex flex-col gap-2">
           <li
@@ -51,13 +73,30 @@
             :key="f.id"
             class="flex items-center gap-3 rounded-lg border border-default p-2"
           >
-            <UIcon name="i-lucide-file-box" class="size-6 shrink-0 text-primary" />
+            <UIcon :name="f.kind === 'link' ? 'i-lucide-link' : 'i-lucide-file-box'" class="size-6 shrink-0 text-primary" />
             <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-semibold" :title="f.name">{{ f.name }}</p>
-              <p class="text-xs text-muted">{{ formatSize(f.size) }} · {{ dateFmt(f.createdAt) }}</p>
+              <p class="truncate text-sm font-semibold" :title="f.kind === 'link' ? f.href : f.name">{{ f.name }}</p>
+              <p class="truncate text-xs text-muted">
+                {{ f.kind === 'link' ? hostOf(f.href) : formatSize(f.size ?? 0) }} · {{ dateFmt(f.createdAt) }}
+              </p>
             </div>
             <UButton
-              :href="f.downloadUrl"
+              v-if="f.kind === 'link'"
+              :href="f.href"
+              target="_blank"
+              rel="noopener noreferrer"
+              external
+              icon="i-lucide-external-link"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :aria-label="`Abrir ${f.name}`"
+            >
+              Abrir
+            </UButton>
+            <UButton
+              v-else
+              :href="f.href"
               download
               external
               icon="i-lucide-download"
@@ -110,6 +149,13 @@ const confirmingId = ref<string | null>(null)
 function askDelete(id: string) { confirmingId.value = id }
 function cancelDelete() { confirmingId.value = null }
 const dragging = ref(false)
+const linkUrl = ref('')
+const linkName = ref('')
+const addingLink = ref(false)
+
+const hostOf = (href: string) => {
+  try { return new URL(href).hostname.replace(/^www\./, '') } catch { return href }
+}
 const inputRef = ref<HTMLInputElement | null>(null)
 
 const formatSize = formatFileSize
@@ -205,13 +251,33 @@ function onDrop(e: DragEvent) {
   uploadFiles(Array.from(e.dataTransfer?.files ?? []))
 }
 
+async function addLink() {
+  if (!props.item || !linkUrl.value.trim()) return
+  addingLink.value = true
+  try {
+    const res = await $fetch<{ data: PrintFileDto }>(`/api/admin/items/${props.item.id}/print-links`, {
+      method: 'POST',
+      body: { url: linkUrl.value.trim(), name: linkName.value.trim() || undefined },
+    })
+    files.value = [...files.value, res.data]
+    linkUrl.value = ''
+    linkName.value = ''
+    emit('changed', files.value.length)
+    toast.add({ title: 'Enlace agregado', icon: 'i-lucide-check', color: 'success' })
+  } catch (err: unknown) {
+    toast.add({ title: 'No se pudo agregar el enlace', description: errorMessage(err), color: 'error' })
+  } finally {
+    addingLink.value = false
+  }
+}
+
 async function removeFile(f: PrintFileDto) {
   deletingId.value = f.id
   try {
     await $fetch(`/api/admin/print-files/${f.id}`, { method: 'DELETE' })
     files.value = files.value.filter((x) => x.id !== f.id)
     emit('changed', files.value.length)
-    toast.add({ title: 'Archivo borrado', description: f.name, color: 'success' })
+    toast.add({ title: f.kind === 'link' ? 'Enlace quitado' : 'Archivo borrado', description: f.name, color: 'success' })
   } catch (err: unknown) {
     toast.add({ title: 'No se pudo borrar', description: errorMessage(err), color: 'error' })
   } finally {

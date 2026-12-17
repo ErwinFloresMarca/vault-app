@@ -531,7 +531,7 @@ async function remove(row: ItemRow) {
                 :color="row.original._count?.printFiles ? 'primary' : 'neutral'"
                 :label="row.original._count?.printFiles ? String(row.original._count.printFiles) : undefined"
                 :aria-label="`Archivos STL de ${row.original.name}`"
-                :title="row.original._count?.printFiles ? `${row.original._count.printFiles} archivo(s) de impresión` : 'Agregar archivo STL'"
+                :title="row.original._count?.printFiles ? `${row.original._count.printFiles} archivo(s) o enlace(s) de impresión` : 'Agregar STL o enlace del modelo'"
                 @click="openPrintFiles(row.original)"
               />
               <UButton icon="i-lucide-boxes" variant="ghost" color="neutral" :aria-label="`Inventario de ${row.original.name}`" @click="openInventory(row.original)" />

@@ -376,19 +376,31 @@ async function save() {
                   <p class="truncate text-xs text-muted">{{ i.collectionName }} · {{ i.quantity }} × {{ formatBs(i.unitPrice) }}</p>
                   <!-- Archivos de impresión del item (m22) -->
                   <div v-if="i.itemId && printFilesByItem[i.itemId]?.length" class="mt-1 flex flex-wrap gap-1">
-                    <a
-                      v-for="f in printFilesByItem[i.itemId]"
-                      :key="f.id"
-                      :href="f.downloadUrl"
-                      download
-                      class="inline-flex max-w-full items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary hover:bg-primary/20"
-                      :title="`Descargar ${f.name} (${formatFileSize(f.size)})`"
-                    >
-                      <UIcon name="i-lucide-download" class="size-3.5 shrink-0" />
-                      <span class="truncate">{{ f.name }}</span>
-                    </a>
+                    <template v-for="f in printFilesByItem[i.itemId]" :key="f.id">
+                      <a
+                        v-if="f.kind === 'link'"
+                        :href="f.href"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex max-w-full items-center gap-1 rounded-md bg-volt-blue/15 px-2 py-0.5 text-xs font-semibold text-volt-blue hover:bg-volt-blue/25"
+                        :title="`Abrir ${f.href}`"
+                      >
+                        <UIcon name="i-lucide-external-link" class="size-3.5 shrink-0" />
+                        <span class="truncate">{{ f.name }}</span>
+                      </a>
+                      <a
+                        v-else
+                        :href="f.href"
+                        download
+                        class="inline-flex max-w-full items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary hover:bg-primary/20"
+                        :title="`Descargar ${f.name} (${formatFileSize(f.size ?? 0)})`"
+                      >
+                        <UIcon name="i-lucide-download" class="size-3.5 shrink-0" />
+                        <span class="truncate">{{ f.name }}</span>
+                      </a>
+                    </template>
                   </div>
-                  <p v-else-if="!printFilesPending" class="mt-1 text-xs text-dimmed">Sin archivo STL (súbelo en Items)</p>
+                  <p v-else-if="!printFilesPending" class="mt-1 text-xs text-dimmed">Sin STL ni enlace (agrégalo en Items)</p>
                 </div>
                 <span class="font-display text-sm font-bold tabular-nums">{{ formatBs(i.lineTotal) }}</span>
               </div>

@@ -10,20 +10,56 @@ import {
 } from '~/server/utils/printFiles'
 import type { PrintFileDto } from '~/types'
 
-type PrintFileRow = { id: string; itemId: string; originalName: string; size: number; createdAt: Date }
+type PrintFileRow = {
+  id: string
+  itemId: string
+  originalName: string
+  size: number | null
+  url: string | null
+  createdAt: Date
+}
 
 function toDto(f: PrintFileRow): PrintFileDto {
+  const isLink = !!f.url
   return {
     id: f.id,
     itemId: f.itemId,
+    kind: isLink ? 'link' : 'file',
     name: f.originalName,
-    size: f.size,
+    size: isLink ? null : f.size,
     createdAt: f.createdAt.toISOString(),
-    downloadUrl: `/api/admin/print-files/${f.id}/download`,
+    href: isLink ? f.url! : `/api/admin/print-files/${f.id}/download`,
   }
 }
 
-const select = { id: true, itemId: true, originalName: true, size: true, createdAt: true } as const
+const select = { id: true, itemId: true, originalName: true, size: true, url: true, createdAt: true } as const
+
+/** Valida un enlace de origen: solo http(s), máx. 2000 caracteres. Devuelve la URL normalizada. */
+function normalizeLink(raw: string): URL {
+  const text = String(raw ?? '').trim()
+  let url: URL | null = null
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`)
+  } catch {
+    url = null
+  }
+  if (!url || !['http:', 'https:'].includes(url.protocol) || !url.hostname.includes('.') || url.href.length > 2000) {
+    throw createError({ statusCode: 422, statusMessage: 'Enlace no válido (debe empezar con http:// o https://)' })
+  }
+  return url
+}
+
+/** Nombre visible de un enlace: sin caracteres de control, máx. 200 (las "/" se conservan). */
+function cleanLinkName(name: string): string {
+  const cleaned = [...name].filter((ch) => ch.charCodeAt(0) >= 32).join('').trim()
+  return (cleaned || 'Enlace').slice(0, 200)
+}
+
+/** Nombre por defecto de un enlace: dominio + ruta, recortado. */
+function defaultLinkName(url: URL): string {
+  const path = url.pathname.replace(/\/+$/, '')
+  return `${url.hostname.replace(/^www\./, '')}${path}`.slice(0, 200)
+}
 
 /** Archivos de impresión de un item (m22). Solo para rutas de admin. */
 export const printFileService = {
@@ -79,18 +115,34 @@ export const printFileService = {
     }
   },
 
-  /** Datos para descargar: ruta en disco + nombre original. */
-  async getForDownload(id: string) {
-    const f = await prisma.itemPrintFile.findUnique({ where: { id } })
-    if (!f) throw createError({ statusCode: 404, statusMessage: 'Archivo no encontrado' })
-    return { path: join(PRINT_FILES_DIR, f.storedName), name: f.originalName, size: f.size }
+  /** Agrega un enlace de origen (MakerWorld, Printables, Drive…) a un item. */
+  async addLink(itemId: string, input: { url: string; name?: string | null }): Promise<PrintFileDto> {
+    const item = await prisma.collectionItem.findUnique({ where: { id: itemId }, select: { id: true } })
+    if (!item) throw createError({ statusCode: 404, statusMessage: 'Item no encontrado' })
+    const url = normalizeLink(input.url)
+    const exists = await prisma.itemPrintFile.findFirst({ where: { itemId, url: url.href }, select: { id: true } })
+    if (exists) throw createError({ statusCode: 409, statusMessage: 'Ese enlace ya está agregado a este item' })
+    const name = cleanLinkName(String(input.name ?? '').trim() || defaultLinkName(url))
+    const created = await prisma.itemPrintFile.create({
+      data: { itemId, originalName: name, url: url.href },
+      select,
+    })
+    return toDto(created)
   },
 
+  /** Datos para descargar un archivo: ruta en disco + nombre original. */
+  async getForDownload(id: string) {
+    const f = await prisma.itemPrintFile.findUnique({ where: { id } })
+    if (!f || !f.storedName) throw createError({ statusCode: 404, statusMessage: 'Archivo no encontrado' })
+    return { path: join(PRINT_FILES_DIR, f.storedName), name: f.originalName, size: f.size ?? 0 }
+  },
+
+  /** Borra un archivo (registro + disco) o un enlace (solo registro). */
   async remove(id: string) {
     const f = await prisma.itemPrintFile.findUnique({ where: { id } })
     if (!f) throw createError({ statusCode: 404, statusMessage: 'Archivo no encontrado' })
     await prisma.itemPrintFile.delete({ where: { id } })
-    await unlink(join(PRINT_FILES_DIR, f.storedName)).catch(() => {})
+    if (f.storedName) await unlink(join(PRINT_FILES_DIR, f.storedName)).catch(() => {})
     return { id }
   },
 }

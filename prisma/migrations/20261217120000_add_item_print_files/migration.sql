@@ -1,10 +1,11 @@
--- Archivos de impresión (STL/3MF/…) por item, solo para administradores (m22)
+-- Archivos de impresión (STL/3MF/…) o enlaces de origen por item, solo admin (m22)
 CREATE TABLE "ItemPrintFile" (
     "id" TEXT NOT NULL,
     "itemId" TEXT NOT NULL,
     "originalName" TEXT NOT NULL,
-    "storedName" TEXT NOT NULL,
-    "size" INTEGER NOT NULL,
+    "storedName" TEXT,
+    "size" INTEGER,
+    "url" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "ItemPrintFile_pkey" PRIMARY KEY ("id")
