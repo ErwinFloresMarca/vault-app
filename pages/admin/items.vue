@@ -18,6 +18,7 @@ interface ItemRow {
   collection?: { id: string; name: string }
   files?: Array<{ file: { id: string; url: string } }>
   spec?: ItemSpecDto | null
+  _count?: { printFiles?: number }
 }
 
 interface CollectionOption {
@@ -281,6 +282,26 @@ async function localizeAllImages(row: ItemRow | null) {
   }
 }
 
+// Archivos de impresión (STL/3MF…) del item (m22)
+const printFilesOpen = ref(false)
+const printFilesItem = ref<{ id: string; name: string } | null>(null)
+
+function openPrintFiles(row: ItemRow) {
+  printFilesItem.value = { id: row.id, name: row.name }
+  printFilesOpen.value = true
+}
+
+// useFetch devuelve un shallowRef: se reemplaza la fila para que la tabla se actualice.
+function onPrintFilesChanged(count: number) {
+  const current = data.value
+  const id = printFilesItem.value?.id
+  if (!current || !id) return
+  data.value = {
+    ...current,
+    data: current.data.map((r) => (r.id === id ? { ...r, _count: { ...r._count, printFiles: count } } : r)),
+  }
+}
+
 function openInventory(row: ItemRow) {
   inventoryItem.value = row
   inventoryOpen.value = true
@@ -504,6 +525,15 @@ async function remove(row: ItemRow) {
                 :loading="localizingAllId === row.original.id"
                 @click="localizeAllImages(row.original)"
               />
+              <UButton
+                icon="i-lucide-file-box"
+                :variant="row.original._count?.printFiles ? 'soft' : 'ghost'"
+                :color="row.original._count?.printFiles ? 'primary' : 'neutral'"
+                :label="row.original._count?.printFiles ? String(row.original._count.printFiles) : undefined"
+                :aria-label="`Archivos STL de ${row.original.name}`"
+                :title="row.original._count?.printFiles ? `${row.original._count.printFiles} archivo(s) o enlace(s) de impresión` : 'Agregar STL o enlace del modelo'"
+                @click="openPrintFiles(row.original)"
+              />
               <UButton icon="i-lucide-boxes" variant="ghost" color="neutral" :aria-label="`Inventario de ${row.original.name}`" @click="openInventory(row.original)" />
               <UButton icon="i-lucide-pencil" variant="ghost" color="neutral" :aria-label="`Editar ${row.original.name}`" @click="openEdit(row.original)" />
               <UModal :title="`Eliminar ${row.original.name}?`" description="Se archivará el item.">
@@ -606,6 +636,7 @@ async function remove(row: ItemRow) {
     </UModal>
 
     <InventoryModal v-model:open="inventoryOpen" :item="inventoryItem" @changed="refresh" />
+    <PrintFilesModal v-model:open="printFilesOpen" :item="printFilesItem" @changed="onPrintFilesChanged" />
     </template>
   </UDashboardPanel>
 </template>

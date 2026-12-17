@@ -139,6 +139,7 @@ model CollectionItem {
   wishlist    UserWishlistItem[]
   spec        ItemSpec?
   orderItems  OrderItem[]
+  printFiles  ItemPrintFile[]
 
   @@index([collectionId])
   @@index([status])
@@ -452,5 +453,21 @@ model OrderItem {
   item  CollectionItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
+  @@index([itemId])
+}
+
+// Archivos de impresión (STL/3MF/…) o enlaces de origen de un item. Solo admin (m22).
+// Archivo: vive en storage/print-files/<storedName> (fuera de public/).
+// Enlace: `url` (MakerWorld, Printables…) y sin archivo en disco.
+model ItemPrintFile {
+  id           String         @id @default(cuid())
+  itemId       String
+  item         CollectionItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  originalName String // nombre visible (del archivo o del enlace)
+  storedName   String?        @unique // null si es un enlace
+  size         Int? // bytes; null si es un enlace
+  url          String? // enlace de origen; null si es un archivo
+  createdAt    DateTime       @default(now())
+
   @@index([itemId])
 }

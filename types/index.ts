@@ -198,6 +198,21 @@ export interface MakerworldBatchResult {
 export type OrderStatus = 'PENDING_PAYMENT' | 'PAID' | 'IN_PRODUCTION' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED'
 export type DeliveryMethod = 'PICKUP' | 'SHIPPING'
 
+/** Archivo de impresión (STL/3MF/…) o enlace de origen de un item; solo admin (m22). */
+export interface PrintFileDto {
+  id: string
+  itemId: string
+  /** `file` = archivo subido; `link` = enlace al modelo (MakerWorld, Printables…). */
+  kind: 'file' | 'link'
+  /** Nombre del archivo o del enlace. */
+  name: string
+  /** Bytes (solo archivos). */
+  size: number | null
+  createdAt: string
+  /** Archivo: GET con sesión de admin que lo descarga. Enlace: la URL de origen. */
+  href: string
+}
+
 export interface OrderItemDto {
   id: string
   itemId: string | null
