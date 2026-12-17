@@ -125,13 +125,15 @@ Prisma (`server/utils/db.ts`) → DB. Mantén esta dirección.
   `components/OgImage/*.satori.vue`, usando `defineOgImage` (nunca ambas con
   `useSeoMeta({ ogImage })`). Se sirven en `/_og/**`; nunca una URL de tercero.
 
-## Preview en navegador (Playwright)
+## Preview en navegador (Playwright) — solo en la PC del usuario final
 
+- No hay Chrome en el VPS: E2E y capturas los ejecuta el usuario final desde su
+  PC con Chrome. No se piden a los agentes.
 - `pnpm dev` en `:3000` (usa la BD y OAuth del `.env`). Rutas públicas de smoke:
   `/`, `/collections`, `/collections/[slug]`, `/login`, `/privacy`, `/terms`.
   `/me` y `/admin/*` requieren sesión.
-- MCP global `playwright` (headless) o `pnpm exec playwright` para navegar,
-  capturar screenshot y leer consola. E2E autenticado: `pnpm e2e`
+- En su PC: MCP `playwright` o `pnpm exec playwright` para navegar, capturar
+  screenshot y leer consola. E2E autenticado: `pnpm e2e`
   (`scripts/e2e-auth.mjs`; login `/api/test/login` dev-only).
 - Error de consola conocido e inofensivo: 404 de `/1x` (@nuxt/image con remotas).
 
@@ -168,8 +170,8 @@ Están en `~/.config/opencode/skills/` y DEBEN usarse para sus propósitos:
 Al terminar **cada** tarea, sin pedir permiso:
 1. `pnpm exec eslint .` y `pnpm typecheck`.
 2. `pnpm db:generate` si tocaste `schema.prisma`.
-3. `pnpm dev` y verifica la ruta afectada con Playwright (MCP `playwright` o CLI):
-   navega, revisa consola y captura screenshot (no hay tests unitarios).
+3. `pnpm dev` para humo manual. El E2E de navegador y las capturas los corre el
+   usuario final desde su PC con Chrome (no hay tests unitarios).
 4. Commit de lo tocado (Conventional Commits: `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`).
 5. Issue de Linear → `Done`, y `git push origin main`.
 
