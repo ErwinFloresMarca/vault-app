@@ -57,11 +57,32 @@ jobs:
           fi
           node -e "const u=new URL(process.env.DATABASE_URL); console.log('Migrando DB -> host='+u.hostname+':'+(u.port||'5432')+' db='+u.pathname.replace(/^\//,''))"
 
-      - name: Migraciones de base de datos
-        run: pnpm db:migrate:deploy
-
-      - name: Estado de migraciones
-        run: pnpm exec prisma migrate status
+      - name: Migraciones de base de datos (túnel SSH a la VPS)
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          # La Postgres de producción solo escucha en 127.0.0.1 de la VPS;
+          # migramos a través de un túnel SSH en vez de exponer el 5432.
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_KEY" > ~/.ssh/ci_vault_key
+          chmod 600 ~/.ssh/ci_vault_key
+          ssh -i ~/.ssh/ci_vault_key -p "$VPS_PORT" -N \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -o ExitOnForwardFailure=yes -o BatchMode=yes \
+            -L 127.0.0.1:55432:127.0.0.1:5432 "$VPS_USER@$VPS_HOST" &
+          TUNNEL_PID=$!
+          trap 'kill "$TUNNEL_PID" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 20); do
+            bash -c '</dev/tcp/127.0.0.1/55432' 2>/dev/null && break
+            sleep 1
+          done
+          TUNNEL_DATABASE_URL=$(node -e "const u=new URL(process.env.DATABASE_URL); u.hostname='127.0.0.1'; u.port='55432'; console.log(u.toString())")
+          DATABASE_URL="$TUNNEL_DATABASE_URL" pnpm db:migrate:deploy
+          DATABASE_URL="$TUNNEL_DATABASE_URL" pnpm exec prisma migrate status
 
       - name: Generar Prisma Client
         run: pnpm db:generate

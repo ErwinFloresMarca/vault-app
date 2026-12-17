@@ -27,7 +27,7 @@ el **puerto 3010** y la **misma Postgres** (contenedor `coin-holder-db`, BD
 
 | Secret | Valor |
 |---|---|
-| `DATABASE_URL` | `postgresql://<db-user>:<pass>@<vps-host>:5432/vault-volt3d` (público, para `prisma migrate deploy` en CI) |
+| `DATABASE_URL` | `postgresql://<db-user>:<pass>@<vps-host>:5432/vault-volt3d` (la Postgres solo escucha en `127.0.0.1` de la VPS: CI migra con un túnel SSH) |
 | `VPS_HOST` | `<vps-host>` |
 | `VPS_USER` | `root` |
 | `VPS_PORT` | `22` |
@@ -53,7 +53,7 @@ comas) reciben el rol ADMIN automáticamente al iniciar sesión (solo asciende, 
 pnpm release patch   # gates (main limpio/al día + lint/typecheck/build) → bump+tag+push
 ```
 
-CI (on tag `v*` o `workflow_dispatch`): `prisma migrate deploy` → generate →
+CI (on tag `v*` o `workflow_dispatch`): `prisma migrate deploy` (vía túnel SSH a la Postgres local de la VPS) → generate →
 lint → typecheck → build (`NITRO_PRESET=node-server`) → release
 `vault-app-v<version>.tar.gz` → SCP + SSH → `pm2 restart vault-app` → health
 check `127.0.0.1:3010`.
