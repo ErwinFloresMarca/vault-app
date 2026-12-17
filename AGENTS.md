@@ -47,6 +47,9 @@ Modelos en `prisma/schema.prisma`: `User`, `OAuthAccount`, `File`, `Collection`,
   `NUXT_SMTP_*`, QR opcional `NUXT_PAYMENT_QR_URL`. Panel `/admin/orders` con reparto 50/50
   (`computeSplit`) y exportación `.xlsx` (`/api/admin/orders/export`). Los pedidos NO
   descuentan stock automáticamente.
+- **Archivos de impresión** (m22, `server/services/printFileService.ts`): STL/3MF/… por
+  item, privados (solo admin), en `storage/print-files/` (fuera de `public/`, no va a git).
+  Botón en cada fila de Admin → Items y descargas en el detalle de cada pedido.
 - Tipos de dominio compartidos en `types/index.ts`.
 - **Gamificación** (`utils/gamification.ts` + `server/services/gamificationService.ts`):
   XP por rareza (50/150/350/1000) y +500 por colección completada; nivel = `floor(xp/500)+1`.

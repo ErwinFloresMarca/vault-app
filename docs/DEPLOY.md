@@ -103,3 +103,11 @@ server {
     client_max_body_size 50m;
 }
 ```
+
+## Archivos de impresión (m22)
+
+Los STL/3MF que se suben desde Admin → Items se guardan en
+`storage/print-files/` dentro de la carpeta de la app (no en git ni en la base
+de datos). El deploy no la toca, pero **inclúyela en los respaldos** junto con
+`public/uploads/`. El tamaño máximo por archivo (50 MB) depende de
+`client_max_body_size 50m` en nginx.

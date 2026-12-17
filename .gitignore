@@ -30,3 +30,6 @@ public/uploads/*
 !.env.example
 
 /generated/prisma
+
+# Archivos de impresión (STL/3MF) subidos desde el admin: privados, no van al repo
+storage/

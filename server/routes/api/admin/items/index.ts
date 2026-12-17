@@ -42,7 +42,7 @@ export default defineEventHandler(async (event) => {
       const include = {
         collection: { select: { id: true, name: true, slug: true } },
         spec: true,
-        _count: { select: { collectedBy: true } },
+        _count: { select: { collectedBy: true, printFiles: true } },
         files: { include: { file: true }, orderBy: { position: 'asc' as const } },
       } satisfies Prisma.CollectionItemInclude
 

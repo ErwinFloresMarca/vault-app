@@ -139,6 +139,7 @@ model CollectionItem {
   wishlist    UserWishlistItem[]
   spec        ItemSpec?
   orderItems  OrderItem[]
+  printFiles  ItemPrintFile[]
 
   @@index([collectionId])
   @@index([status])
@@ -452,5 +453,19 @@ model OrderItem {
   item  CollectionItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
+  @@index([itemId])
+}
+
+// Archivos de impresión (STL/3MF/…) de un item. Privados: solo admin (m22).
+// El archivo vive en storage/print-files/<storedName> (fuera de public/).
+model ItemPrintFile {
+  id           String         @id @default(cuid())
+  itemId       String
+  item         CollectionItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  originalName String
+  storedName   String         @unique
+  size         Int
+  createdAt    DateTime       @default(now())
+
   @@index([itemId])
 }
